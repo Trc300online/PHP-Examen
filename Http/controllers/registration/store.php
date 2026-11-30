@@ -1,6 +1,7 @@
 <?php
 
 use Core\App;
+use Core\Authenticator;
 use Core\Database;
 use Core\Validator;
 
@@ -32,12 +33,19 @@ if ($user) {
     header('location: /');
     exit();
 } else {
+    $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
+
     $db->query('INSERT INTO users(email, password) VALUES(:email, :password)', [
         'email' => $email,
-        'password' => password_hash($password, PASSWORD_BCRYPT)
+        'password' => $hashedPassword
     ]);
 
-    login($user);
+    $user = $db->query(
+        'SELECT * FROM users WHERE email = :email',
+        ['email' => $email]
+    )->find();
+
+    (new Authenticator())->login($user);
 
     header('location: /');
     exit();
