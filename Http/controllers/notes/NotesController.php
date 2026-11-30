@@ -2,60 +2,44 @@
 
 namespace Http\controllers\notes;
 
-use Core\App;
-use Core\Database;
+use Core\DAO\NotesDAO;
 use Core\Validator;
+use DAOFactory;
 
 class NotesController
 {
-    function destroy()
-    {
-        $db = App::resolve(Database::class);
 
-        $currentUserId = $this->currentUserId();
+    private NotesDAO $notesDAO;
 
-        $note = $db->query('select * from notes where id = :id', [
-            'id' => $_POST['id']
-        ])->findOrFail();
-
-        authorize($note['user_id'] === $currentUserId);
-
-        $db->query('delete from notes where id = :id', [
-            'id' => $_POST['id']
-        ]);
-
-        header('location: /notes');
-        exit();
+    public function __construct() {
+        $this->notesDAO = DAOFactory::createNotesDAO();
     }
 
-    function edit()
+    function currentUserId(): ?int
     {
-        $db = App::resolve(Database::class);
+        $userId = $this->notesDAO->getUserIdByEmail(
+            $_SESSION['user']['email'] ?? ''
+        );
 
-        $currentUserId = $this->currentUserId();
+        authorize($userId !== null, 403);
 
-        $note = $db->query('select * from notes where id = :id', [
-            'id' => $_GET['id']
-        ])->findOrFail();
+        return $userId;
+    }
 
-        authorize($note['user_id'] === $currentUserId);
-
-        view("notes/edit.view.php", [
-            'heading' => 'Edit Note',
-            'errors' => [],
-            'note' => $note
-        ]);
+    function authorizeNote($note)
+    {
+        authorize(
+            $note && (int) $note['user_id'] === $this->currentUserId()
+        );
     }
 
     function index()
     {
-        $db = App::resolve(Database::class);
+        $notes = $this->notesDAO->getAllByUser(
+            $this->currentUserId()
+        );
 
-        $notes = $db->query('select * from notes where user_id = :currentUserId', [
-            'currentUserId' => $this->currentUserId()
-        ])->get();
-
-        view("notes/index.view.php", [
+        view('notes/index.view.php', [
             'heading' => 'My Notes',
             'notes' => $notes
         ]);
@@ -63,82 +47,14 @@ class NotesController
 
     function show()
     {
-        $db = App::resolve(Database::class);
+        $note = $this->notesDAO->findById($_GET['id'] ?? 0);
 
-        $currentUserId = $this->currentUserId();
+        $this->authorizeNote($note);
 
-        $note = $db->query('select * from notes where id = :id', [
-            'id' => $_GET['id']
-        ])->findOrFail();
-
-        authorize($note['user_id'] === $currentUserId);
-
-        view("notes/show.view.php", [
+        view('notes/show.view.php', [
             'heading' => 'Note',
             'note' => $note
         ]);
-    }
-
-    function store()
-    {
-        $db = App::resolve(Database::class);
-        $errors = [];
-
-        if (! Validator::string($_POST['body'], 1, 1000)) {
-            $errors['body'] = 'A body of no more than 1,000 characters is required.';
-        }
-
-        if (! empty($errors)) {
-            return view("notes/create.view.php", [
-                'heading' => 'Create Note',
-                'errors' => $errors
-            ]);
-        }
-
-        $db->query('INSERT INTO notes(body, user_id) VALUES(:body, :user_id)', [
-            'body' => $_POST['body'],
-            'user_id' => 1
-        ]);
-
-        header('location: /notes');
-        die();
-    }
-
-    function update()
-    {
-        $db = App::resolve(Database::class);
-
-        //dd($_SESSION);
-
-        $currentUserId = $this->currentUserId();
-
-        $note = $db->query('select * from notes where id = :id', [
-            'id' => $_POST['id']
-        ])->findOrFail();
-
-        authorize($note['user_id'] === $currentUserId);
-
-        $errors = [];
-
-        if (! Validator::string($_POST['body'], 1, 10)) {
-            $errors['body'] = 'A body of no more than 1,000 characters is required.';
-        }
-
-        if (count($errors)) {
-            return view('notes/edit.view.php', [
-                'heading' => 'Edit Note',
-                'errors' => $errors,
-                'note' => $note
-            ]);
-        }
-
-        $db->query('update notes set body = :body where id = :id', [
-            'id' => $_POST['id'],
-            'body' => $_POST['body']
-        ]);
-
-        header('location: /notes');
-        die();
     }
 
     function create()
@@ -149,12 +65,76 @@ class NotesController
         ]);
     }
 
-    function currentUserId()
+    function store()
     {
-        $db = App::resolve(Database::class);
+        $body = $_POST["body"] ?? "";
 
-        return $db->query('select id from users where email = :email', [
-            'email' => $_SESSION['user']['email']
+        $errors = [];
+
+        if (!Validator::string($body, 1, 1000)) {
+            $errors['body'] = "A body of no more than 1000 characters is required";
+        }
+
+        if (!empty($errors)) {
+            return view("notes/create.view.php", [
+                'heading' => 'Create Note',
+                'errors' => $errors
+            ]);
+        }
+
+        $this->notesDAO->create($body, $this->currentUserId());
+
+        redirect("/notes");
+    }
+
+    function edit()
+    {
+        $note = $this->notesDAO->findById($_GET['id'] ?? 0);
+
+        $this->authorizeNote($note);
+
+        view("notes/edit.view.php", [
+            'heading' => 'Edit Note',
+            'errors' => [],
+            'note' => $note
         ]);
+    }
+
+    function update()
+    {
+        $note = $this->notesDAO->findById($_GET['id'] ?? 0);
+
+        $this->authorizeNote($note);
+
+        $body = $_POST["body"] ?? "";
+
+        $errors = [];
+
+        if (!Validator::string($body, 1, 1000)) {
+            $errors['body'] = "A body of no more than 1000 characters is required";
+        }
+
+        if (!empty($errors)) {
+            return view("notes/edit.view.php", [
+                'heading' => 'Edit Note',
+                'errors' => $errors,
+                'note' => $note
+            ]);
+        }
+
+        $this->notesDAO->update($note['id'], $body);
+
+        redirect("/notes");
+    }
+
+    function destroy()
+    {
+        $note = $this->notesDAO->findById($_GET['id'] ?? 0);
+
+        $this->authorizeNote($note);
+
+        $this->notesDAO->delete($note['id']);
+
+        redirect("/notes");
     }
 }
