@@ -6,8 +6,8 @@ class Authenticated
 {
     public function handle()
     {
-        if (! $_SESSION['user'] ?? false) {
-            header('location: /');
+        if (!isset($_SESSION['user'])) {
+            header('location: /login');
             exit();
         }
     }

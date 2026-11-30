@@ -13,4 +13,6 @@ interface NotesDAO
     public function update($id, $body);
 
     public function delete($id);
+
+    public function getUserIdByEmail($email);
 }
