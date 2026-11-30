@@ -60,7 +60,17 @@ class Router
             if ($route['uri'] === $uri && $route['method'] === strtoupper($method)) {
                 Middleware::resolve($route['middleware']);
 
-                return require base_path('Http/controllers/' . $route['controller']);
+                $controller = $route['controller'];
+
+                if (strpos($controller, '@') !== false) {
+                    [$class, $action] = explode('@', $controller);
+
+                    $class = "App\\Controllers\\" . str_replace('/', '\\', $class);
+
+                    $instance = new $class();
+                }
+
+                return require base_path('Http/controllers/' . $controller);
             }
         }
 
