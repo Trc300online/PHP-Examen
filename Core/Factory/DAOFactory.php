@@ -1,4 +1,7 @@
+
 <?php
+
+namespace Core\Factory;
 
 use Core\App;
 use Core\DAO\NotesDAO;

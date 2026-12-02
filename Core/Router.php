@@ -65,9 +65,9 @@ class Router
                 if (strpos($controller, '@') !== false) {
                     [$class, $action] = explode('@', $controller);
 
-                    $class = "App\\Controllers\\" . str_replace('/', '\\', $class);
+                    $class = "Http\\controllers\\" . str_replace('/', '\\', $class);
 
-                    $instance = new $class();
+                    return (new $class)->$action();
                 }
 
                 return require base_path('Http/controllers/' . $controller);
