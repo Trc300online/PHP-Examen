@@ -4,7 +4,7 @@ namespace Http\controllers\notes;
 
 use Core\DAO\NotesDAO;
 use Core\Validator;
-use DAOFactory;
+use Core\Factory\DAOFactory;
 
 class NotesController
 {
@@ -102,7 +102,7 @@ class NotesController
 
     function update()
     {
-        $note = $this->notesDAO->findById($_GET['id'] ?? 0);
+        $note = $this->notesDAO->findById($_POST['id'] ?? 0);
 
         $this->authorizeNote($note);
 
@@ -129,7 +129,7 @@ class NotesController
 
     function destroy()
     {
-        $note = $this->notesDAO->findById($_GET['id'] ?? 0);
+        $note = $this->notesDAO->findById($_POST['id'] ?? 0);
 
         $this->authorizeNote($note);
 

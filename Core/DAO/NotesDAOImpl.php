@@ -27,7 +27,7 @@ class NotesDAOImpl implements NotesDAO
         return $this->db->query(
             'SELECT * FROM notes WHERE id = :id',
             ["id" => $id]
-        )->get();
+        )->find();
     }
 
     public function create($body, $userID)
